@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Traccia le Vocali ✏️</title>
+<style>
+  :root {
+    --bg: #fdf6ec; --primary: #ff7b00; --secondary: #00b4d8;
+    --success: #2ec4b6; --text: #2b2d42; --card: #ffffff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0; font-family: "Comic Sans MS", "Chalkboard SE", -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); height: 100dvh; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  header {
+    background: var(--primary); color: #fff; padding: 8px 14px; display: flex;
+    justify-content: space-between; align-items: center; box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+    flex-shrink: 0;
+  }
+  header h1 { margin: 0; font-size: 1.2rem; }
+  #stars-box {
+    background: #fff; color: var(--primary); font-weight: 900; font-size: 1.1rem;
+    padding: 4px 12px; border-radius: 20px;
+  }
+
+  /* Barra selettore vocali */
+  #letters-bar {
+    display: flex; gap: 6px; padding: 8px; overflow-x: auto; background: #fff3e0;
+    border-bottom: 2px solid #ffe0b2; flex-shrink: 0; justify-content: flex-start;
+  }
+  .l-btn {
+    min-width: 44px; height: 44px; border: 2px solid var(--primary); background: #fff;
+    color: var(--text); border-radius: 12px; font-size: 1.3rem; font-weight: 800;
+    cursor: pointer; flex-shrink: 0; transition: transform 0.15s;
+  }
+  .l-btn.active { background: var(--primary); color: #fff; transform: scale(1.08); }
+  .l-btn.done { border-color: var(--success); background: #e0fbfc; }
+
+  main {
+    flex: 1; display: flex; flex-direction: column; padding: 10px; gap: 10px;
+    align-items: center; justify-content: space-between; overflow: hidden;
+  }
+
+  /* Lavagna di scrittura */
+  #board-container {
+    position: relative; flex: 1; width: 100%; max-width: 420px; max-height: 420px;
+    background: var(--card); border: 4px solid var(--secondary); border-radius: 20px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.1); overflow: hidden; touch-action: none;
+  }
+  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+  /* Strumenti in basso */
+  #controls {
+    width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+  }
+  .colors-row { display: flex; justify-content: center; gap: 12px; }
+  .color-dot {
+    width: 36px; height: 36px; border-radius: 50%; border: 3px solid #fff;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3); cursor: pointer;
+  }
+  .color-dot.selected { transform: scale(1.2); border-color: var(--text); }
+
+  .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn {
+    border: none; border-radius: 12px; padding: 12px; font-size: 1.05rem; font-weight: 800;
+    color: #fff; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+  }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
+  .btn-clear { background: #ef476f; }
+  .btn-next { background: var(--success); }
+
+  /* Adattamento Orizzontale 16:9 */
+  @media (orientation: landscape) {
+    main { flex-direction: row; justify-content: center; gap: 20px; padding: 10px 20px; }
+    #board-container { height: 100%; width: auto; aspect-ratio: 1 / 1; }
+    #controls { width: 220px; justify-content: center; }
+    .actions-row { grid-template-columns: 1fr; }
+    #letters-bar { justify-content: center; }
+  }
+
+  /* Messaggio Vittoria Lettera */
+  #celebrate {
+    position: absolute; inset: 0; background: rgba(255,255,255,0.88);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 10; text-align: center; padding: 16px;
+  }
+  #celebrate h2 { font-size: 2rem; color: var(--primary); margin: 0 0 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✏️ Traccia le Vocali</h1>
+  <div id="stars-box">⭐ <span id="stars-count">0</span></div>
+</header>
+
+<div id="letters-bar"></div>
+
+<main>
+  <div id="board-container">
+    <canvas id="guide-canvas"></canvas>
+    <canvas id="draw-canvas"></canvas>
+    <div id="celebrate">
+      <h2>🌟 BRAVISSIMO! 🌟</h2>
+      <p style="font-size:1.1rem;font-weight:700;margin:0 0 14px;">Hai scritto bene la vocale!</p>
+      <button class="btn btn-next" onclick="nextLetter()">Prossima ➡️</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="colors-row">
+      <div class="color-dot selected" style="background:#ef476f;" onclick="setColor('#ef476f', this)"></div>
+      <div class="color-dot" style="background:#118ab2;" onclick="setColor('#118ab2', this)"></div>
+      <div class="color-dot" style="background:#06d6a0;" onclick="setColor('#06d6a0', this)"></div>
+      <div class="color-dot" style="background:#8338ec;" onclick="setColor('#8338ec', this)"></div>
+    </div>
+    <div class="actions-row">
+      <button class="btn btn-clear" onclick="clearBoard()">🧽 Cancella</button>
+      <button class="btn btn-next" onclick="nextLetter()">Avanti ➡️</button>
+    </div>
+  </div>
+</main>
+
+<script>
+const VOWELS = ["A", "E", "I", "O", "U", "a", "e", "i", "o", "u"];
+let currentIdx = 0, penColor = "#ef476f", stars = 0, completed = new Set();
+let isDrawing = false, targetPoints = [], coveredPoints = new Set();
+
+const container = document.getElementById("board-container");
+const guideCanvas = document.getElementById("guide-canvas");
+const drawCanvas = document.getElementById("draw-canvas");
+const gCtx = guideCanvas.getContext("2d");
+const dCtx = drawCanvas.getContext("2d");
+
+function initBar() {
+  const bar = document.getElementById("letters-bar");
+  bar.innerHTML = "";
+  VOWELS.forEach((v, i) => {
+    const b = document.createElement("button");
+    b.className = "l-btn" + (i === currentIdx ? " active" : "") + (completed.has(v) ? " done" : "");
+    b.textContent = v;
+    b.onclick = () => selectLetter(i);
+    bar.appendChild(b);
+  });
+}
+function resizeCanvases() {
+  const rect = container.getBoundingClientRect();
+  const size = Math.min(rect.width, rect.height);
+  guideCanvas.width = drawCanvas.width = size;
+  guideCanvas.height = drawCanvas.height = size;
+  drawGuide();
+}
+
+function drawGuide() {
+  const w = guideCanvas.width, h = guideCanvas.height;
+  const letter = VOWELS[currentIdx];
+  gCtx.clearRect(0, 0, w, h);
+
+  // Righe guida stile quaderno
+  gCtx.strokeStyle = "#caf0f8"; gCtx.lineWidth = 2;
+  gCtx.setLineDash([]);
+  [0.25, 0.5, 0.75].forEach(y => {
+    gCtx.beginPath(); gCtx.moveTo(0, h * y); gCtx.lineTo(w, h * y); gCtx.stroke();
+  });
+
+  // Lettera tratteggiata grande
+  const fontSize = Math.floor(w * 0.68);
+  gCtx.font = "bold " + fontSize + "px 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif";
+  gCtx.textAlign = "center"; gCtx.textBaseline = "middle";
+
+  // Riempimento leggero interno per mostrare la pista
+  gCtx.fillStyle = "#f1f5f9";
+  gCtx.fillText(letter, w / 2, h * 0.53);
+
+  // Bordo tratteggiato
+  gCtx.strokeStyle = "#94a3b8"; gCtx.lineWidth = 4;
+  gCtx.setLineDash([12, 10]);
+  gCtx.strokeText(letter, w / 2, h * 0.53);
+
+  // Campionamento punti della lettera per verificare il completamento
+  extractTargetPoints(w, h, letter, fontSize);
+}
+
+function extractTargetPoints(w, h, letter, fontSize) {
+  const temp = document.createElement("canvas");
+  temp.width = w; temp.height = h;
+  const tCtx = temp.getContext("2d");
+  tCtx.font = "bold " + fontSize + "px 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif";
+  tCtx.textAlign = "center"; tCtx.textBaseline = "middle";
+  tCtx.fillStyle = "#000";
+  tCtx.fillText(letter, w / 2, h * 0.53);
+
+  const imgData = tCtx.getImageData(0, 0, w, h).data;
+  targetPoints = [];
+  coveredPoints = new Set();
+  const step = Math.max(8, Math.floor(w / 28));
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      if (imgData[(y * w + x) * 4 + 3] > 128) {
+        targetPoints.push({ x, y });
+      }
+    }
+  }
+}
+
+function getPos(e) {
+  const rect = drawCanvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function startDraw(e) {
+  e.preventDefault();
+  isDrawing = true;
+  const pos = getPos(e);
+  dCtx.beginPath();
+  dCtx.moveTo(pos.x, pos.y);
+  checkProgress(pos);
+}
+
+function moveDraw(e) {
+  if (!isDrawing) return;
+  e.preventDefault();
+  const pos = getPos(e);
+  dCtx.lineWidth = Math.max(18, drawCanvas.width * 0.065);
+  dCtx.lineCap = "round"; dCtx.lineJoin = "round";
+  dCtx.strokeStyle = penColor;
+  dCtx.lineTo(pos.x, pos.y);
+  dCtx.stroke();
+  checkProgress(pos);
+}
+
+function endDraw() {
+  if (!isDrawing) return;
+  isDrawing = false;
+  if (targetPoints.length > 0 && (coveredPoints.size / targetPoints.length) >= 0.78) {
+    const v = VOWELS[currentIdx];
+    if (!completed.has(v)) {
+      completed.add(v);
+      stars++;
+      document.getElementById("stars-count").textContent = stars;
+      initBar();
+    }
+    document.getElementById("celebrate").style.display = "flex";
+  }
+}
+
+function checkProgress(pos) {
+  const radius = Math.max(22, drawCanvas.width * 0.075);
+  targetPoints.forEach((pt, idx) => {
+    if (!coveredPoints.has(idx)) {
+      const dx = pt.x - pos.x, dy = pt.y - pos.y;
+      if (dx * dx + dy * dy <= radius * radius) coveredPoints.add(idx);
+    }
+  });
+}
+
+function clearBoard() {
+  dCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  coveredPoints = new Set();
+  document.getElementById("celebrate").style.display = "none";
+}
+
+function selectLetter(idx) {
+  currentIdx = idx;
+  initBar();
+  clearBoard();
+  drawGuide();
+}
+
+function nextLetter() {
+  selectLetter((currentIdx + 1) % VOWELS.length);
+}
+
+function setColor(c, el) {
+  penColor = c;
+  document.querySelectorAll(".color-dot").forEach(d => d.classList.remove("selected"));
+  el.classList.add("selected");
+}
+
+drawCanvas.addEventListener("mousedown", startDraw);
+drawCanvas.addEventListener("mousemove", moveDraw);
+window.addEventListener("mouseup", endDraw);
+
+drawCanvas.addEventListener("touchstart", startDraw, { passive: false });
+drawCanvas.addEventListener("touchmove", moveDraw, { passive: false });
+window.addEventListener("touchend", endDraw);
+window.addEventListener("resize", resizeCanvases);
+
+initBar();
+setTimeout(resizeCanvases, 50);
+</script>
+</body>
+</html>
